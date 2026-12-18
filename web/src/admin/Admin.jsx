@@ -200,11 +200,12 @@ function ListingsA() {
         <tbody>{(data || []).map((l) => <tr key={l.id}>
           <td><div style={{ width: 56, height: 40, borderRadius: 6, background: `center/cover url("${l.images?.[0] || ""}") #0d1c3d` }} /></td>
           <td style={{ maxWidth: 340 }}><a href={"/#/ilan/" + l.id} target="_blank" rel="noreferrer">{l.featured && "⭐ "}{l.title}</a></td>
-          <td>{l.games?.name}</td><td><b>{tl(l.price)}</b></td>
+          <td>{l.games?.name}</td><td><b>{tl(l.price)}</b>{l.price_changed && l.old_price != null && <div style={{ fontSize: 11, color: "var(--warn, #ffb020)" }}>eski: {tl(l.old_price)}</div>}</td>
           <td>{l.sources?.name ? <a href={l.source_url} target="_blank" rel="noreferrer" style={{ color: "var(--cyan)" }}>{l.sources.name}</a> : "@" + (l.seller?.username || "-")}</td>
-          <td><Badge s={l.status} /></td>
+          <td><Badge s={l.status} />{l.price_changed && <div><span className="badge warn">fiyat değişti</span></div>}{l.source_status === "removed" && <div><span className="badge bad">kaynakta yok</span></div>}</td>
           <td className="row" style={{ gap: 4 }}>
-            {l.status === "pending" && <button className="btn sm green" onClick={() => upd(l.id, { status: "active" })}>Onayla</button>}
+            {l.status === "pending" && <button className="btn sm green" onClick={() => upd(l.id, { status: "active", price_changed: false })}>Onayla</button>}
+            {l.price_changed && l.status !== "pending" && <button className="btn sm ghost" onClick={() => upd(l.id, { price_changed: false })}>Gördüm</button>}
             {l.status === "active" && <button className="btn sm ghost" onClick={() => upd(l.id, { status: "hidden" })}>Gizle</button>}
             {l.status === "hidden" && <button className="btn sm ghost" onClick={() => upd(l.id, { status: "active" })}>Yayınla</button>}
             <button className="icon-btn" onClick={() => setEdit({ ...l, tags: (l.tags || []).join(", ") })}><Icon n="edit" /></button>
@@ -223,8 +224,22 @@ function ListingsA() {
         <label className="f"><span>Etiketler</span><input className="input" value={edit.tags} onChange={(e) => setEdit({ ...edit, tags: e.target.value })} /></label>
         <label className="row mb"><input type="checkbox" checked={edit.featured} onChange={(e) => setEdit({ ...edit, featured: e.target.checked })} /> Öne çıkan ilan</label>
         <div className="row wrap mb">{(edit.images || []).map((u) => <img key={u} src={u} alt="" style={{ width: 90, height: 64, objectFit: "cover", borderRadius: 8 }} />)}</div>
+        <h4 style={{ margin: "14px 0 6px" }}>İzin ve erişim</h4>
+        <p className="muted" style={{ fontSize: 12 }}>İzin doğrulanmadan bot bu siteye hiç girmez. Cloudflare / CAPTCHA / 403 görülürse aktarım durur ve size bildirim gelir; engel aşılmaya çalışılmaz.</p>
+        <label className="row"><input type="checkbox" checked={!!f.permission_verified} onChange={(e) => setF({ ...f, permission_verified: e.target.checked })} /> Site sahibinin izni doğrulandı</label>
+        <label className="f"><span>İzin notu (kim, ne zaman verdi)</span><input className="input" value={f.permission_note || ""} onChange={(e) => setF({ ...f, permission_note: e.target.value })} /></label>
+        <label className="row"><input type="checkbox" checked={!!f.images_allowed} onChange={(e) => setF({ ...f, images_allowed: e.target.checked })} /> Görsellerin kullanım izni var</label>
+        <div className="row wrap"><label className="f grow"><span>Geçici erişim başlangıcı</span><input className="input" type="datetime-local" value={dl(f.access_from)} onChange={(e) => setF({ ...f, access_from: e.target.value })} /></label>
+          <label className="f grow"><span>Geçici erişim bitişi</span><input className="input" type="datetime-local" value={dl(f.access_until)} onChange={(e) => setF({ ...f, access_until: e.target.value })} /></label></div>
+        <div className="row wrap"><label className="f grow"><span>Kategori (isteğe bağlı)</span><input className="input" value={f.category || ""} onChange={(e) => setF({ ...f, category: e.target.value })} /></label>
+          <label className="f"><span>Sayfalar arası bekleme (sn)</span><input className="input" type="number" min="1" style={{ width: 120 }} value={f.delay_sec} onChange={(e) => setF({ ...f, delay_sec: e.target.value })} /></label></div>
         <button className="btn" onClick={save}>Kaydet</button>
       </Modal>}
+      <H t="Aktarım Geçmişi" />
+      <div className="card scroll-x"><table className="t"><thead><tr><th>Tarih</th><th>Site</th><th>Durum</th><th>Bulunan</th><th>Yeni</th><th>Güncel.</th><th>Tekrar</th><th>Başarısız</th><th>Kaldırılan</th><th>Mesaj</th></tr></thead>
+        <tbody>{(runs.data || []).map((r) => <tr key={r.id}><td>{date(r.started_at)}</td><td>{r.sources?.name || "—"}</td>
+          <td><span className={"badge " + (r.status === "ok" ? "ok" : r.status === "running" ? "" : "bad")}>{r.status}</span></td>
+          <td>{r.found}</td><td>{r.new}</td><td>{r.updated}</td><td>{r.duplicates}</td><td>{r.failed}</td><td>{r.removed}</td><td style={{ fontSize: 12 }}>{r.message}</td></tr>)}</tbody></table></div>
     </>
   );
 }
@@ -344,13 +359,19 @@ function GamesA() {
 const DEFAULT_SEL = { item: "a[href*=\"/ilan/\"]", title: "h3", price: "strong", image: "img", detail_description: "[class*=description]", detail_images: "[class*=gallery] img" };
 function SourcesA() {
   const { data, reload } = useQuery(() => sb.from("sources").select("*").order("id"));
+  const runs = useQuery(() => sb.from("import_runs").select("*, sources(name)").order("id", { ascending: false }).limit(30));
   const [f, setF] = useState(null);
   const open = (s) => setF(s ? { ...s, list_urls: s.list_urls.join("\n"), selectors: JSON.stringify(s.selectors, null, 2) }
-    : { name: "", base_url: "https://", list_urls: "", selectors: JSON.stringify(DEFAULT_SEL, null, 2), max_pages: 3, active: true });
+    : { name: "", base_url: "https://", list_urls: "", selectors: JSON.stringify(DEFAULT_SEL, null, 2), max_pages: 3, active: true,
+        permission_verified: false, permission_note: "", images_allowed: true, category: "", delay_sec: 3, access_from: null, access_until: null });
+  const dl = (v) => (v ? new Date(new Date(v).getTime() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 16) : "");
   const save = async () => {
     let selectors; try { selectors = JSON.parse(f.selectors); } catch { return toast("Seçici JSON hatalı", "err"); }
     const row = { name: f.name, base_url: f.base_url, active: f.active, max_pages: Number(f.max_pages) || 1, selectors,
-      list_urls: f.list_urls.split("\n").map((x) => x.trim()).filter(Boolean) };
+      list_urls: f.list_urls.split("\n").map((x) => x.trim()).filter(Boolean),
+      permission_verified: !!f.permission_verified, permission_note: f.permission_note || null, images_allowed: !!f.images_allowed,
+      category: f.category || null, delay_sec: Number(f.delay_sec) || 3,
+      access_from: f.access_from ? new Date(f.access_from).toISOString() : null, access_until: f.access_until ? new Date(f.access_until).toISOString() : null };
     const { error } = f.id ? await sb.from("sources").update(row).eq("id", f.id) : await sb.from("sources").insert(row);
     if (error) return toast(error.message, "err"); toast("Kaydedildi — bir sonraki bot çalışmasında kullanılacak"); setF(null); reload();
   };
@@ -365,7 +386,9 @@ function SourcesA() {
       <H t="Botlar — Veri Çekilen Siteler"><button className="btn" onClick={() => open(null)}><Icon n="plus" />Site Ekle</button></H>
       <p className="muted">Botlar her 30 dakikada bir otomatik çalışır. Hemen çalıştırmak için GitHub deposunda <b>Actions → Bot → Run workflow</b>. Bir siteyi kapatırsanız o siteden ilan çekilmez.</p>
       <div className="card scroll-x"><table className="t"><thead><tr><th>Site</th><th>Liste sayfaları</th><th>Son çalışma</th><th>İlan</th><th>Durum</th><th>Aktif</th><th /></tr></thead>
-        <tbody>{(data || []).map((s) => <tr key={s.id}><td><b>{s.name}</b><div className="muted" style={{ fontSize: 12 }}>{s.base_url}</div></td>
+        <tbody>{(data || []).map((s) => <tr key={s.id}><td><b>{s.name}</b><div className="muted" style={{ fontSize: 12 }}>{s.base_url}</div>
+            {s.permission_verified ? <span className="badge ok">İzin doğrulandı</span> : <span className="badge warn">İzin doğrulanmadı</span>}
+            {s.last_block && <span className="badge bad" style={{ marginLeft: 4 }}>Engel: {s.last_block}</span>}</td>
           <td>{s.list_urls.length}</td><td>{s.last_run ? date(s.last_run) : "—"}</td><td>{s.last_count ?? "—"}</td>
           <td><span className={"badge " + (s.last_status === "ok" ? "ok" : s.last_status ? "bad" : "")} style={{ maxWidth: 260, whiteSpace: "normal" }}>{s.last_status || "Bekliyor"}</span></td>
           <td><input type="checkbox" checked={s.active} onChange={() => toggle(s)} /></td>
@@ -379,8 +402,22 @@ function SourcesA() {
           <label className="row"><input type="checkbox" checked={f.active} onChange={(e) => setF({ ...f, active: e.target.checked })} /> Aktif</label></div>
         <label className="f"><span>CSS seçicileri (gelişmiş) — item: ilan kartı, title/price/image: kart içindeki alanlar, detail_*: ilan sayfasındaki açıklama ve resimler</span>
           <textarea className="input json" value={f.selectors} onChange={(e) => setF({ ...f, selectors: e.target.value })} /></label>
+        <h4 style={{ margin: "14px 0 6px" }}>İzin ve erişim</h4>
+        <p className="muted" style={{ fontSize: 12 }}>İzin doğrulanmadan bot bu siteye hiç girmez. Cloudflare / CAPTCHA / 403 görülürse aktarım durur ve size bildirim gelir; engel aşılmaya çalışılmaz.</p>
+        <label className="row"><input type="checkbox" checked={!!f.permission_verified} onChange={(e) => setF({ ...f, permission_verified: e.target.checked })} /> Site sahibinin izni doğrulandı</label>
+        <label className="f"><span>İzin notu (kim, ne zaman verdi)</span><input className="input" value={f.permission_note || ""} onChange={(e) => setF({ ...f, permission_note: e.target.value })} /></label>
+        <label className="row"><input type="checkbox" checked={!!f.images_allowed} onChange={(e) => setF({ ...f, images_allowed: e.target.checked })} /> Görsellerin kullanım izni var</label>
+        <div className="row wrap"><label className="f grow"><span>Geçici erişim başlangıcı</span><input className="input" type="datetime-local" value={dl(f.access_from)} onChange={(e) => setF({ ...f, access_from: e.target.value })} /></label>
+          <label className="f grow"><span>Geçici erişim bitişi</span><input className="input" type="datetime-local" value={dl(f.access_until)} onChange={(e) => setF({ ...f, access_until: e.target.value })} /></label></div>
+        <div className="row wrap"><label className="f grow"><span>Kategori (isteğe bağlı)</span><input className="input" value={f.category || ""} onChange={(e) => setF({ ...f, category: e.target.value })} /></label>
+          <label className="f"><span>Sayfalar arası bekleme (sn)</span><input className="input" type="number" min="1" style={{ width: 120 }} value={f.delay_sec} onChange={(e) => setF({ ...f, delay_sec: e.target.value })} /></label></div>
         <button className="btn" onClick={save}>Kaydet</button>
       </Modal>}
+      <H t="Aktarım Geçmişi" />
+      <div className="card scroll-x"><table className="t"><thead><tr><th>Tarih</th><th>Site</th><th>Durum</th><th>Bulunan</th><th>Yeni</th><th>Güncel.</th><th>Tekrar</th><th>Başarısız</th><th>Kaldırılan</th><th>Mesaj</th></tr></thead>
+        <tbody>{(runs.data || []).map((r) => <tr key={r.id}><td>{date(r.started_at)}</td><td>{r.sources?.name || "—"}</td>
+          <td><span className={"badge " + (r.status === "ok" ? "ok" : r.status === "running" ? "" : "bad")}>{r.status}</span></td>
+          <td>{r.found}</td><td>{r.new}</td><td>{r.updated}</td><td>{r.duplicates}</td><td>{r.failed}</td><td>{r.removed}</td><td style={{ fontSize: 12 }}>{r.message}</td></tr>)}</tbody></table></div>
     </>
   );
 }
