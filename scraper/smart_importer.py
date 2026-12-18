@@ -110,7 +110,7 @@ class SupabaseStore:
 
 
 def main():
-    games = sb("GET", "games?active=eq.true&select=id,name,keywords")
+    games = sb("GET", "games?active=eq.true&select=id,name,keywords&order=sort")
     sources = sb("GET", "sources?active=eq.true&select=*&order=id")
     only = sys.argv[1] if len(sys.argv) > 1 and sys.argv[1] else None
     for src in sources:
