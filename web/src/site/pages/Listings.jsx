@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { sb, useQuery, useAuth, Icon, tl, go, toast, CATEGORIES } from "../../lib.jsx";
 import { UserPanel } from "../App.jsx";
 
-const SELECT = "id,title,price,images,tags,status,featured,created_at,game_id,games(name,slug,icon,category)";
+const SELECT = "id,title,price,images,tags,status,featured,created_at,game_id,delivery_type,stock_count,games(name,slug,icon,category)";
 const PAGE = 24;
 
 export function Sidebar() {
@@ -46,6 +46,8 @@ export function ListingCard({ l, fav }) {
   return (
     <a className="card lcard" href={"#/ilan/" + l.id}>
       <div className="img" style={{ backgroundImage: img ? `url("${img}")` : "none" }}>
+        {l.featured && <span className="vitrin">👑 Vitrin</span>}
+        {l.delivery_type === "auto" && <span className="auto-badge">⚡ AUTO DELIVERY</span>}
         {!img && <span style={{ fontSize: 44, display: "grid", placeItems: "center", height: "100%" }}>{l.games?.icon || "🎮"}</span>}
         {fav && <button className={"icon-btn fav" + (fav.favs.has(l.id) ? " on" : "")} onClick={(e) => { e.preventDefault(); fav.toggle(l.id); }}><Icon n="heart" /></button>}
       </div>
@@ -62,7 +64,10 @@ export function ListingCard({ l, fav }) {
   );
 }
 
+const POPULAR = [["pubg-mobile", "PUBG Mobile", "g-pubg", "🪖"], ["cod-mobile", "COD Mobile", "g-cod", "🎯"], ["valorant", "Valorant", "g-val", "⚡"], ["cs2", "CS2 / CS:GO", "g-cs", "🔫"], ["rust", "Rust", "g-rust", "🪓"]];
 const MI = {
+  play: <svg viewBox="0 0 48 48" width="40" height="40"><rect x="4" y="10" width="40" height="28" rx="8" fill="#7b5cff" /><path d="M20 17l11 7-11 7z" fill="#fff" /></svg>,
+  crown: <svg viewBox="0 0 48 48" width="40" height="40"><path d="M6 16l9 8 9-13 9 13 9-8-4 22H10z" fill="#ffc93c" stroke="#e8a400" strokeWidth="2" strokeLinejoin="round" /></svg>,
   game: <svg viewBox="0 0 48 48" width="40" height="40"><defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4fb4ff" /><stop offset="1" stopColor="#1a6ff0" /></linearGradient></defs><path fill="url(#gg)" d="M14 12h20c6 0 9 5 10 12l2 9c1 5-4 8-8 4l-5-5H15l-5 5c-4 4-9 1-8-4l2-9c1-7 4-12 10-12z" /><path fill="#fff" d="M13 19h3v3h3v3h-3v3h-3v-3h-3v-3h3zM33 19a2 2 0 110 4 2 2 0 010-4zm4 4a2 2 0 110 4 2 2 0 010-4z" /></svg>,
   insta: <svg viewBox="0 0 48 48" width="40" height="40"><defs><linearGradient id="ig" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#feda75" /><stop offset=".35" stopColor="#fa7e1e" /><stop offset=".6" stopColor="#d62976" /><stop offset="1" stopColor="#962fbf" /></linearGradient></defs><rect x="5" y="5" width="38" height="38" rx="11" fill="none" stroke="url(#ig)" strokeWidth="4.5" /><circle cx="24" cy="24" r="9" fill="none" stroke="url(#ig)" strokeWidth="4.5" /><circle cx="35" cy="13" r="2.6" fill="#d62976" /></svg>,
   mail: <svg viewBox="0 0 48 48" width="40" height="40"><rect x="4" y="9" width="40" height="30" rx="5" fill="none" stroke="#2f9bff" strokeWidth="4" /><path d="M6 12l18 14 18-14" fill="none" stroke="#2f9bff" strokeWidth="4" strokeLinejoin="round" /></svg>,
@@ -86,33 +91,35 @@ export function Home() {
       <Sidebar />
       <main>
         <section className="hero card glow">
-          <div className="m-hero">
-            <h1>Güvenli<br />Hesap<br />Alışverişi</h1>
-            <p>Oyun, Sosyal Medya ve<br />Daha Fazlası</p>
-            <div className="m-safe"><Icon n="shield" s={34} /><div><b>%100</b><span>Güvenli</span></div></div>
+          <span className="hero-badge">👑 Türkiye'nin Güvenilir <b>Hesap Platformu</b></span>
+          <h1>Güvenli<br className="m-br" /> Hesap <span className="b">Alışverişi</span></h1>
+          <p>Oyun, Sosyal Medya, E-posta ve Daha Fazlası Tek Platformda!</p>
+          <div className="feats">
+            <span><i><Icon n="shield" s={20} /></i><b>%100</b><small>Güvenli</small></span>
+            <span><i><Icon n="bolt" s={20} /></i><b>Hızlı</b><small>Teslimat</small></span>
+            <span><i><Icon n="support" s={20} /></i><b>7/24</b><small>Destek</small></span>
           </div>
-          <h1 className="d-only">Güvenli ve Hızlı<br />Hesap <span className="b">Alışverişi</span></h1>
-          <p>Oyun, sosyal medya ve premium hesaplarda en iyi fiyatlar <b>HESAPHUB</b>'ta!</p>
-          <div className="feats"><span><Icon n="shield" />%100 Güvenli</span><span><Icon n="bolt" />Hızlı Teslimat</span><span><Icon n="support" />7/24 Destek</span></div>
-          <a className="btn" href="#/ilanlar" style={{ fontSize: 18, padding: "13px 26px" }}>Hemen Keşfet →</a>
+          <a className="btn hero-btn" href="#/ilanlar">Hemen İncele →</a>
           <div className="dots"><i /><i /><i /></div>
         </section>
         <div className="m-only-block"><MobileSearch /></div>
-        <div className="m-cats">
-          {[["/ilanlar?kategori=oyun", "Oyun", "Hesapları", MI.game], ["/ilanlar?kategori=sosyal", "Sosyal", "Medya", MI.insta], ["/ilanlar?kategori=eposta", "E-posta", "Hesapları", MI.mail], ["/ilanlar?kategori=diger", "Diğer", "Hesaplar", MI.grid]]
-            .map(([h, a, b, ic]) => <a key={h} href={"#" + h} className="m-cat">{ic}<span>{a}<br />{b}</span></a>)}
+        <div className="cats2">
+          {[["oyun", "Oyun", "Hesapları", MI.game], ["sosyal", "Sosyal", "Medya", MI.insta], ["eposta", "E-posta", "Hesapları", MI.mail], ["yayin", "Yayın &", "İçerik", MI.play, "dx"], ["premium", "Premium", "Hesaplar", MI.crown, "dx"], ["diger", "Diğer", "Hesaplar", MI.grid]]
+            .map(([k, a, b, ic, cls]) => <a key={k} href={"#/ilanlar?kategori=" + k} className={"cat2 " + (cls || "")}>{ic}<span>{a}<br />{b}</span></a>)}
         </div>
-        <div className="cats">
-          {quick.map((c) => <a key={c.t} className="card cat" href={"#" + c.h}><span className="e">{c.e}</span>{c.t}</a>)}
+        <div className="sec-h"><h2>🎮 Popüler Oyun Hesapları</h2><a href="#/ilanlar?kategori=oyun">Tüm Oyunlar <Icon n="chev" s={16} /></a></div>
+        <div className="games-row card">
+          {POPULAR.map(([slug, name, cls, em]) => <a key={slug} href={"#/ilanlar?oyun=" + slug} className={"gtile " + cls}><span className="gem">{em}</span><b>{name}</b></a>)}
         </div>
-        {games?.length > 0 && <div className="row wrap mb" style={{ gap: 8 }}>
-          {games.map((g) => <a key={g.id} className="badge" style={{ padding: "8px 14px", fontSize: 14 }} href={"#/ilanlar?oyun=" + g.slug}>{g.icon} {g.name}</a>)}
-        </div>}
         <section className="card pad">
           <div className="sec-h"><h2><span className="d-only">👑</span><span className="m-only">🔥</span> Öne Çıkan İlanlar</h2><a href="#/ilanlar"><span className="d-only">Tüm İlanları Gör</span><span className="m-only">Tümünü Gör</span> <Icon n="chev" s={16} /></a></div>
           {!featured ? <div className="spinner" /> : featured.length === 0 ? <div className="empty">Henüz ilan yok. Botlar çalışınca burada görünecek.</div> :
             <div className="grid-cards">{featured.map((l) => <ListingCard key={l.id} l={l} fav={fav} />)}</div>}
         </section>
+        <div className="trust-strip card">
+          {[["shield", "Güvenli", "Alışveriş"], ["bolt", "Hızlı", "Teslimat"], ["support", "7/24", "Destek Ekibi"], ["hand", "Alıcı", "Koruma"]].map(([i, a, b]) =>
+            <div key={a}><Icon n={i} s={30} /><span>{a}<br />{b}</span></div>)}
+        </div>
       </main>
       <aside className="right"><UserPanel /></aside>
     </div>
@@ -198,10 +205,11 @@ export function ListingDetail({ id }) {
     if (Number(profile?.balance) < Number(l.price)) { toast("Yetersiz bakiye, önce bakiye yükleyin", "err"); return go("/cuzdan?tutar=" + Math.ceil(l.price - profile.balance)); }
     if (!confirm(`${l.title}\n\n${tl(l.price)} bakiyenizden düşülecek. Onaylıyor musunuz?`)) return;
     setBusy(true);
-    const { data, error } = await sb.rpc("buy_listing", { p_listing: l.id });
+    const idem = (crypto.randomUUID?.() || String(Date.now()) + Math.random());
+    const { data, error } = await sb.rpc("buy_listing", { p_listing: l.id, p_idem: idem });
     setBusy(false);
     if (error) return toast(error.message, "err");
-    toast("Satın alındı! Teslimat bilgisi siparişlerinize gelecek.");
+    toast(l.delivery_type === "auto" ? "Satın alındı! Teslimatınız hazır ⚡" : "Satın alındı! Teslimat bilgisi siparişlerinize gelecek.");
     refresh(); go("/siparis/" + data);
   };
   const imgs = l.images || [];
@@ -220,6 +228,7 @@ export function ListingDetail({ id }) {
         <div>
           <div className="card glow pad">
             {l.games && <a href={"#/ilanlar?oyun=" + l.games.slug} className="tag c2">{l.games.icon} {l.games.name}</a>}
+            {l.delivery_type === "auto" && <span className="auto-inline">⚡ AUTO DELIVERY · Anında teslimat{l.status === "active" ? ` · Stok: ${l.stock_count}` : ""}</span>}
             <h2 className="mt">{l.title}</h2>
             <div className="row wrap" style={{ gap: 6 }}>{(l.tags || []).map((t, i) => <span key={t} className={"tag " + TAG_COLORS[i % 4]}>{t}</span>)}</div>
             <div className="price mt" style={{ fontSize: 36 }}>{tl(l.price)}</div>

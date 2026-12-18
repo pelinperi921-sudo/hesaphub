@@ -20,11 +20,11 @@ export default function Admin() {
 
   const p0 = route.parts[0] || "ozet";
   const menu = [
-    ["ozet", "home", "Özet"], ["ice-aktar", "download", "İlan İçe Aktar"], ["siparisler", "cart", "Siparişler", counts.orders], ["ilanlar", "grid", "İlanlar", counts.pending],
+    ["ozet", "home", "Özet"], ["ice-aktar", "download", "İlan İçe Aktar"], ["siparisler", "cart", "Siparişler", counts.orders], ["ilanlar", "grid", "İlanlar", counts.pending], ["teslimat", "bolt", "Otomatik Teslimat"],
     ["destek", "support", "Destek", counts.tickets], ["kullanicilar", "user", "Kullanıcılar"], ["yuklemeler", "wallet", "Bakiye Yüklemeleri"],
     ["oyunlar", "star", "Oyunlar / Kategoriler"], ["botlar", "bot", "Botlar (Siteler)"], ["bildirimler", "bell", "Bildirimler", notif.unread],
   ];
-  const pages = { ozet: <Dashboard />, "ice-aktar": <Importer query={route.query} />, siparisler: <OrdersA />, ilanlar: <ListingsA />, destek: route.parts[1] ? <TicketA id={route.parts[1]} /> : <TicketsA />,
+  const pages = { ozet: <Dashboard />, "ice-aktar": <Importer query={route.query} />, siparisler: <OrdersA />, ilanlar: <ListingsA />, teslimat: <AutoDeliveryA />, destek: route.parts[1] ? <TicketA id={route.parts[1]} /> : <TicketsA />,
     kullanicilar: <UsersA />, yuklemeler: <TopupsA />, oyunlar: <GamesA />, botlar: <SourcesA />, bildirimler: <NotifA notif={notif} /> };
   return (
     <div className="adm">
@@ -122,6 +122,50 @@ function Dashboard() {
             <td>{s.last_run ? date(s.last_run) : "—"}</td><td>{s.last_count ?? "—"}</td>
             <td><span className={"badge " + (s.last_status === "ok" ? "ok" : s.last_status ? "bad" : "")}>{s.last_status || "Henüz çalışmadı"}</span></td></tr>)}</tbody></table>
       </div>
+    </>
+  );
+}
+
+/* ---------------- OTOMATİK TESLİMAT MERKEZİ ---------------- */
+function AutoDeliveryA() {
+  const [tab, setTab] = useState("teslimat");
+  const [stockOf, setStockOf] = useState(null);
+  const [stock, setStock] = useState(null);
+  const { data: st, reload: rs } = useQuery(() => sb.rpc("auto_delivery_stats"));
+  const { data: dels, reload: rd } = useQuery(() => sb.from("deliveries").select("*, orders(title,price,buyer_id,status,profiles!orders_buyer_id_fkey(username))").order("id", { ascending: false }).limit(100));
+  const { data: lst } = useQuery(() => sb.from("listings").select("id,title,status,stock_count,auto_paused").eq("delivery_type", "auto").order("id", { ascending: false }));
+  const { data: logs } = useQuery(() => sb.from("delivery_logs").select("*").order("id", { ascending: false }).limit(150));
+  const openStock = async (l) => { setStockOf(l); setStock(null); const { data, error } = await sb.rpc("list_stock", { p_listing: l.id }); if (error) toast(error.message, "err"); else setStock(data); };
+  const resolve = async (d, ok) => {
+    if (ok) { await sb.from("orders").update({ status: "delivered" }).eq("id", d.order_id); await sb.from("deliveries").update({ status: "viewed", error: null }).eq("id", d.id); }
+    else { const { error } = await sb.rpc("admin_refund_order", { p_order: d.order_id }); if (error) return toast(error.message, "err"); await sb.from("deliveries").update({ status: "failed" }).eq("id", d.id); }
+    toast("Güncellendi"); rd(); rs();
+  };
+  const DS = { ready: ["Hazır", ""], viewed: ["Görüntülendi", ""], confirmed: ["Onaylandı", "ok"], failed: ["Başarısız", "bad"], review: ["İncelemede", "bad"] };
+  return (
+    <>
+      <H t="⚡ Otomatik Teslimat Merkezi" />
+      <div className="stats">
+        {[["Otomatik ilan", st?.auto_listings], ["Hazır stok", st?.stock_ready], ["Tamamlanan", st?.completed], ["Başarısız / İnceleme", st?.failed], ["Onay bekleyen", st?.waiting]]
+          .map(([k, v]) => <div key={k} className="card stat"><div className="muted">{k}</div><div className="v">{v ?? "—"}</div></div>)}
+      </div>
+      <div className="tabs">{[["teslimat", "Teslimat Geçmişi"], ["stok", "Stok Yönetimi"], ["log", "Erişim & Hata Kayıtları"]].map(([k, t]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{t}</button>)}</div>
+      {tab === "teslimat" && <div className="card scroll-x"><table className="t"><thead><tr><th>#</th><th>Sipariş</th><th>Alıcı</th><th>Durum</th><th>Görüntüleme</th><th>Son tarih</th><th></th></tr></thead>
+        <tbody>{(dels || []).map((d) => <tr key={d.id}><td>{d.id}</td><td>#{d.order_id} {d.orders?.title}<div className="muted" style={{ fontSize: 12 }}>{tl(d.orders?.price)}</div></td>
+          <td>@{d.orders?.profiles?.username || "—"}</td><td><span className={"badge " + (DS[d.status]?.[1] || "")}>{DS[d.status]?.[0] || d.status}</span>{d.error && <div className="muted" style={{ fontSize: 12 }}>{d.error}</div>}</td>
+          <td>{d.view_count}×</td><td>{date(d.expires_at)}</td>
+          <td>{d.status === "review" && <div className="row" style={{ gap: 4 }}><button className="btn sm green" onClick={() => resolve(d, true)}>Geçerli</button><button className="btn sm red" onClick={() => resolve(d, false)}>İade et</button></div>}</td></tr>)}</tbody></table>
+        {dels && !dels.length && <div className="empty">Henüz otomatik teslimat yok</div>}</div>}
+      {tab === "stok" && <div className="card scroll-x"><table className="t"><thead><tr><th>İlan</th><th>Durum</th><th>Hazır stok</th><th></th></tr></thead>
+        <tbody>{(lst || []).map((l) => <tr key={l.id}><td>#{l.id} {l.title}</td><td>{l.status}{l.auto_paused && <span className="badge bad" style={{ marginLeft: 4 }}>Stok bitti</span>}</td><td>{l.stock_count}</td>
+          <td><button className="btn sm ghost" onClick={() => openStock(l)}>Stok kayıtları</button></td></tr>)}</tbody></table>
+        {lst && !lst.length && <div className="empty">Otomatik teslimatlı ilan yok</div>}
+        {stockOf && <div className="pad"><b>#{stockOf.id} stok kayıtları (maskeli)</b>
+          {!stock ? <div className="spinner" /> : stock.map((x) => <div key={x.id} className="row" style={{ padding: "6px 0", borderBottom: "1px solid #10234a" }}>
+            <code className="grow">{x.hint}</code><span className="badge">{x.status === "assigned" ? "Sipariş #" + x.order_id : x.status}</span><span className="muted" style={{ fontSize: 12 }}>{date(x.created_at)}</span></div>)}</div>}
+      </div>}
+      {tab === "log" && <div className="card scroll-x"><table className="t"><thead><tr><th>Zaman</th><th>İşlem</th><th>Sipariş</th><th>Not</th></tr></thead>
+        <tbody>{(logs || []).map((g) => <tr key={g.id}><td>{date(g.at)}</td><td><span className={"badge " + (["denied", "reported", "failed"].includes(g.action) ? "bad" : "")}>{g.action}</span></td><td>{g.order_id ? "#" + g.order_id : "—"}</td><td style={{ fontSize: 13 }}>{g.note}</td></tr>)}</tbody></table></div>}
     </>
   );
 }

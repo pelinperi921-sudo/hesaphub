@@ -176,12 +176,15 @@ export const Icon = ({ n, s = 20 }) => {
     chev: "M9 6l6 6-6 6",
     filter: "M4 6h16M7 12h10M10 18h4",
     swap: "M7 7h13l-3-3M17 17H4l3 3",
+    list: "M4 5h16v14H4zM8 9h8M8 13h8M8 17h5",
     star: "M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z",
     image: "M4 5h16v14H4zM4 15l5-5 5 5 2-2 4 4M15 9h.01",
     trash: "M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3",
     bot: "M12 3v3M5 9h14v10H5zM9 13h.01M15 13h.01M9 17h6",
     edit: "M4 20h4L19 9l-4-4L4 16zM14 6l4 4",
     check: "M5 12l5 5 9-10",
+    eye: "M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z",
+    alert: "M12 3l10 18H2zM12 10v5M12 18v.5",
     download: "M12 4v11M7 10l5 5 5-5M5 20h14",
   }[n];
   return <svg width={s} height={s} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={p} /></svg>;
@@ -197,9 +200,9 @@ export const Badge = ({ s }) => { const [t, c] = STATUS[s] || [s, "muted"]; retu
 
 export const CATEGORIES = [
   { key: "oyun", name: "Oyun Hesapları", icon: "🎮" },
-  { key: "sosyal", name: "Sosyal Medya", icon: "📸" },
+  { key: "sosyal", name: "Sosyal Medya Hesapları", icon: "📸" },
   { key: "eposta", name: "E-posta Hesapları", icon: "✉️" },
-  { key: "yayin", name: "Dijital Platformlar", icon: "📺" },
-  { key: "premium", name: "Premium Hesaplar", icon: "👑" },
+  { key: "yayin", name: "Yayın & İçerik Hesapları", icon: "🖥️" },
+  { key: "premium", name: "Premium Hesaplar", icon: "💎" },
   { key: "diger", name: "Diğer Hesaplar", icon: "🧩" },
 ];

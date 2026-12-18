@@ -71,8 +71,33 @@ export function Orders() {
 }
 
 export function OrderDetail({ id }) {
-  const { data: o } = useQuery(() => sb.from("orders").select("*").eq("id", id).single(), [id]);
+  const { data: o, reload } = useQuery(() => sb.from("orders").select("*").eq("id", id).single(), [id]);
+  const { data: d, reload: reloadD } = useQuery(() => sb.from("deliveries").select("*").eq("order_id", id).maybeSingle(), [id]);
+  const [secret, setSecret] = useState(null);
+  const [busy, setBusy] = useState(false);
   if (!o) return <div className="spinner" />;
+  const run = async (fn) => { setBusy(true); try { await fn(); } finally { setBusy(false); } };
+  const reveal = () => run(async () => {
+    const { data, error } = await sb.rpc("reveal_delivery", { p_order: o.id });
+    if (error) return toast(error.message, "err");
+    if (typeof data === "string" && data.startsWith("__ERR__:")) { reloadD(); return toast(data.slice(8), "err"); }
+    setSecret(data); reloadD();
+  });
+  const confirmIt = () => run(async () => {
+    if (!confirm("Hesabı kontrol ettiniz ve sorun yok mu? Onaydan sonra ödeme satıcıya aktarılır.")) return;
+    const { error } = await sb.rpc("confirm_delivery", { p_order: o.id });
+    if (error) return toast(error.message, "err");
+    toast("Teslimat onaylandı, teşekkürler!"); reload(); reloadD();
+  });
+  const report = () => run(async () => {
+    const note = prompt("Sorunu kısaca yazın (şifre veya kod yazmayın):");
+    if (note === null) return;
+    const { data, error } = await sb.rpc("report_delivery", { p_order: o.id, p_note: note });
+    if (error) return toast(error.message, "err");
+    toast("İtiraz açıldı, destek ekibi inceleyecek."); go("/destek/" + data);
+  });
+  const DS = { ready: "Teslimata hazır", viewed: "Bilgiler görüntülendi", confirmed: "Onaylandı", failed: "Başarısız", review: "İncelemede" };
+  const expired = d && new Date(d.expires_at) < new Date();
   return (
     <Page title={"Sipariş #" + o.id}>
       <div className="card glow pad">
@@ -81,14 +106,57 @@ export function OrderDetail({ id }) {
         <div className="muted">{date(o.created_at)}</div>
         <div className="divider" />
         <h3>Teslimat Bilgileri</h3>
-        {o.delivery_info ? <div className="card pad desc" style={{ fontFamily: "monospace" }}>{o.delivery_info}</div>
-          : <div className="muted">⏳ Siparişiniz hazırlanıyor. Hesap bilgileri hazır olduğunda burada görünecek ve size bildirim gelecek.</div>}
-        {o.delivery_info && <p className="muted" style={{ fontSize: 13 }}>⚠️ Teslim aldıktan sonra hesabın şifresini ve e-postasını hemen değiştirin.</p>}
+        {d ? <>
+          <div className="row wrap" style={{ gap: 8 }}><span className="auto-inline">⚡ AUTO DELIVERY</span><span className="badge">{DS[d.status] || d.status}</span>
+            <span className="muted" style={{ fontSize: 13 }}>Teslim: {date(d.created_at)} · İşlem ID: #{d.id}</span></div>
+          {secret ? <div className="card pad desc mt secret-box">{secret}</div>
+            : ["ready", "viewed"].includes(d.status) && !expired ? <button className="btn mt" disabled={busy} onClick={reveal}><Icon n="eye" />Teslimat bilgilerini göster</button>
+            : expired && d.status !== "confirmed" ? <div className="muted mt">⏱️ Görüntüleme süresi doldu ({date(d.expires_at)}). Destek ekibine yazın.</div> : null}
+          {["ready", "viewed"].includes(d.status) && !expired && <p className="muted" style={{ fontSize: 13 }}>Bilgileri {date(d.expires_at)} tarihine kadar görüntüleyebilirsiniz. Her görüntüleme kayıt altına alınır.</p>}
+          {secret && <p className="muted" style={{ fontSize: 13 }}>⚠️ Giriş yaptıktan sonra hesabın şifresini ve e-postasını hemen değiştirin.</p>}
+          {["ready", "viewed"].includes(d.status) && <div className="row wrap mt">
+            <button className="btn" disabled={busy} onClick={confirmIt}><Icon n="check" />Teslimatı Onayla</button>
+            <button className="btn ghost" disabled={busy} onClick={report}><Icon n="alert" />Sorun Bildir</button></div>}
+        </> : <>
+          {o.delivery_info ? <div className="card pad desc" style={{ fontFamily: "monospace" }}>{o.delivery_info}</div>
+            : <div className="muted">⏳ Siparişiniz hazırlanıyor. Hesap bilgileri hazır olduğunda burada görünecek ve size bildirim gelecek.</div>}
+          {o.delivery_info && <p className="muted" style={{ fontSize: 13 }}>⚠️ Teslim aldıktan sonra hesabın şifresini ve e-postasını hemen değiştirin.</p>}
+          {o.status === "delivered" && <div className="row wrap mt"><button className="btn" disabled={busy} onClick={confirmIt}><Icon n="check" />Teslimatı Onayla</button></div>}
+        </>}
         <div className="row wrap mt">
-          <a className="btn ghost" href={"#/destek?yeni=1&siparis=" + o.id + "&konu=" + encodeURIComponent("Sipariş #" + o.id + " ile ilgili sorun")}><Icon n="support" />Sorun Bildir</a>
+          <a className="btn ghost" href={"#/destek?yeni=1&siparis=" + o.id + "&konu=" + encodeURIComponent("Sipariş #" + o.id + " ile ilgili sorun")}><Icon n="support" />Destek Talebi Oluştur</a>
         </div>
       </div>
     </Page>
+  );
+}
+
+function StockManager({ l, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState("");
+  const [list, setList] = useState(null);
+  const load = async () => { const { data, error } = await sb.rpc("list_stock", { p_listing: l.id }); if (error) toast(error.message, "err"); else setList(data); };
+  const add = async () => {
+    const items = text.split("\n").map((t) => t.trim()).filter(Boolean);
+    if (!items.length) return;
+    const { data, error } = await sb.rpc("add_stock", { p_listing: l.id, p_items: items });
+    if (error) return toast(error.message, "err");
+    toast(data + " stok eklendi (şifreli saklanır)"); setText(""); load(); onChange();
+  };
+  const revoke = async (sid) => { const { error } = await sb.rpc("revoke_stock", { p_stock: sid }); if (error) toast(error.message, "err"); else { load(); onChange(); } };
+  if (!open) return <button className="btn sm ghost" onClick={() => { setOpen(true); load(); }}>Stok ({l.stock_count})</button>;
+  return (
+    <div className="card pad stock-box">
+      <div className="row between"><b>Otomatik teslimat stoğu · {l.title}</b><button className="icon-btn" onClick={() => setOpen(false)}><Icon n="x" /></button></div>
+      <p className="muted" style={{ fontSize: 13 }}>Her satıra bir teslimat yazın (ör. <code>kullanıcı: ... / şifre: ...</code>). Bilgiler şifreli saklanır ve yalnızca satın alan kişiye gösterilir. Tek kullanımlık kod (OTP) veya oturum çerezi eklemeyin.</p>
+      <textarea className="input" rows={4} value={text} onChange={(e) => setText(e.target.value)} placeholder={"hesap1@mail.com : Sifre123\nhesap2@mail.com : Sifre456"} />
+      <button className="btn sm mt" onClick={add}>Stok Ekle</button>
+      <div className="mt">{!list ? <div className="spinner" /> : list.map((s) => (
+        <div key={s.id} className="row" style={{ padding: "6px 0", borderBottom: "1px solid #10234a", fontSize: 14 }}>
+          <code className="grow">{s.hint}</code><span className="badge">{s.status === "available" ? "Hazır" : s.status === "assigned" ? "Sipariş #" + s.order_id : "Silindi"}</span>
+          {s.status === "available" && <button className="icon-btn" onClick={() => revoke(s.id)}><Icon n="trash" s={18} /></button>}
+        </div>))}</div>
+    </div>
   );
 }
 
@@ -103,10 +171,12 @@ export function MyListings() {
     <Page title="İlanlarım" action={<a className="btn" href="#/ilan-ekle"><Icon n="plus" />İlan Oluştur</a>}>
       {!data ? <div className="spinner" /> : !data.length ? <div className="card empty">Henüz ilanınız yok</div> :
         <div className="card">{data.map((l) => (
-          <div key={l.id} className="row" style={{ padding: 14, borderBottom: "1px solid #10234a" }}>
+          <div key={l.id} className="row wrap" style={{ padding: 14, borderBottom: "1px solid #10234a" }}>
             <div style={{ width: 64, height: 48, borderRadius: 8, background: `center/cover url("${l.images?.[0] || ""}") #0d1c3d`, flexShrink: 0 }} />
             <a className="grow" href={"#/ilan/" + l.id}><b>{l.title}</b><div className="muted" style={{ fontSize: 13 }}>{l.games?.name} · {tl(l.price)}</div></a>
+            {l.delivery_type === "auto" && <span className="auto-inline">⚡ AUTO</span>}
             <Badge s={l.status} />
+            {l.delivery_type === "auto" && <StockManager l={l} onChange={reload} />}
             {l.status !== "sold" && <a className="icon-btn" href={"#/ilan-ekle/" + l.id}><Icon n="edit" /></a>}
             <button className="icon-btn" onClick={() => del(l)}><Icon n="trash" /></button>
           </div>))}</div>}
@@ -146,13 +216,14 @@ export function ImageUploader({ images, setImages, userId }) {
 export function NewListing({ id }) {
   const { user } = useAuth();
   const { data: games } = useQuery(() => sb.from("games").select("*").eq("active", true).order("sort"));
-  const [f, setF] = useState({ title: "", description: "", price: "", game_id: "", tags: "" });
+  const [f, setF] = useState({ title: "", description: "", price: "", game_id: "", tags: "", delivery_type: "manual" });
+  const [stock, setStock] = useState("");
   const [images, setImages] = useState([]);
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!id) return;
     sb.from("listings").select("*").eq("id", id).single().then(({ data }) => {
-      if (data) { setF({ title: data.title, description: data.description || "", price: data.price, game_id: data.game_id || "", tags: (data.tags || []).join(", ") }); setImages(data.images || []); }
+      if (data) { setF({ title: data.title, description: data.description || "", price: data.price, game_id: data.game_id || "", tags: (data.tags || []).join(", "), delivery_type: data.delivery_type || "manual" }); setImages(data.images || []); }
     });
   }, [id]);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
@@ -161,11 +232,16 @@ export function NewListing({ id }) {
     if (!images.length) return toast("En az 1 resim ekleyin", "err");
     setBusy(true);
     const row = { title: f.title.trim(), description: f.description.trim(), price: Number(f.price), game_id: Number(f.game_id) || null,
-      tags: f.tags.split(",").map((t) => t.trim()).filter(Boolean).slice(0, 5), images: images.slice(0, MAX_IMAGES) };
-    const { error } = id ? await sb.from("listings").update({ ...row, status: "pending", updated_at: new Date().toISOString() }).eq("id", id)
-      : await sb.from("listings").insert({ ...row, seller_id: user.id, status: "pending" });
+      tags: f.tags.split(",").map((t) => t.trim()).filter(Boolean).slice(0, 5), images: images.slice(0, MAX_IMAGES), delivery_type: f.delivery_type };
+    const { data: saved, error } = id ? await sb.from("listings").update({ ...row, status: "pending", updated_at: new Date().toISOString() }).eq("id", id).select("id").single()
+      : await sb.from("listings").insert({ ...row, seller_id: user.id, status: "pending" }).select("id").single();
+    if (error) { setBusy(false); return toast(error.message, "err"); }
+    const items = stock.split("\n").map((t) => t.trim()).filter(Boolean);
+    if (f.delivery_type === "auto" && items.length) {
+      const { error: se } = await sb.rpc("add_stock", { p_listing: saved.id, p_items: items });
+      if (se) toast("Stok eklenemedi: " + se.message, "err");
+    }
     setBusy(false);
-    if (error) return toast(error.message, "err");
     toast("İlanınız gönderildi, onaydan sonra yayınlanacak."); go("/ilanlarim");
   };
   return (
@@ -181,6 +257,14 @@ export function NewListing({ id }) {
           <label className="f grow"><span>Fiyat (₺)</span><input className="input" type="number" min="1" step="0.01" value={f.price} onChange={set("price")} required /></label>
           <label className="f grow"><span>Etiketler (virgülle)</span><input className="input" value={f.tags} onChange={set("tags")} placeholder="Lv.88, Destansı, Full Hesap" /></label>
         </div>
+        <label className="f"><span>Teslimat türü</span></label>
+        <div className="row wrap mb" style={{ gap: 10 }}>
+          {[["manual", "🤝 Manuel Teslimat", "Satın alınca bilgileri siz/ekip teslim eder"], ["auto", "⚡ Otomatik Teslimat", "Stoktan anında, siz çevrimdışıyken bile teslim edilir"]].map(([k, t, d]) =>
+            <label key={k} className={"card pad dtype" + (f.delivery_type === k ? " on" : "")}><input type="radio" name="dt" checked={f.delivery_type === k} onChange={() => setF({ ...f, delivery_type: k })} hidden />
+              <b>{t}</b><div className="muted" style={{ fontSize: 13 }}>{d}</div></label>)}
+        </div>
+        {f.delivery_type === "auto" && <label className="f"><span>Teslimat stoğu (her satıra bir hesap · şifreli saklanır{id ? " · mevcut stoğa eklenir" : ""})</span>
+          <textarea className="input" rows={4} value={stock} onChange={(e) => setStock(e.target.value)} placeholder={"kullanici1 : sifre1\nkullanici2 : sifre2"} /></label>}
         <label className="f"><span>Resimler ({images.length}/{MAX_IMAGES}) — en fazla 5 resim, her biri en fazla 5 MB</span></label>
         <ImageUploader images={images} setImages={setImages} userId={user.id} />
         <button className="btn block mt" disabled={busy}>{busy ? "Kaydediliyor..." : id ? "Kaydet" : "İlanı Yayınla"}</button>

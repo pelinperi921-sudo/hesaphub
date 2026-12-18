@@ -39,7 +39,7 @@ export default function App() {
     default: page = <div className="empty">Sayfa bulunamadı</div>;
   }
   const search = (e) => { e.preventDefault(); go("/ilanlar?q=" + encodeURIComponent(q)); };
-  const navs = [["/", "home", "Ana Sayfa"], ["/ilanlar", "grid", "İlanlar"], ["/ilanlar?kategori=premium", "store", "Mağazalar"], ["/destek", "support", "Destek"], ["/hakkimizda", "info", "Hakkımızda"]];
+  const navs = [["/", "home", "Ana Sayfa"], ["/ilanlar", "list", "İlanlar"], ["/ilanlar?kategori=oyun", "grid", "Kategoriler"], ["/destek?yeni=1&konu=Takas", "swap", "Takas"], ["/destek", "support", "Destek"]];
   const on = (h) => (h === "/" ? !p0 : route.path === h.split("?")[0] && !route.query.kategori === !h.includes("kategori"));
 
   return (
