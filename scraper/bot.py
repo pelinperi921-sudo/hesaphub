@@ -91,7 +91,7 @@ def scrape_list(src, games):
             except Exception as e:
                 print(f"  ! {url}: {e}")
                 break
-            items = soup.select(sel.get("item", "a"))
+            items = soup.select(sel.get("item") or "a:has(h3), a:has(h2), a:has(h4)")
             if not items:
                 break
             for it in items:
@@ -99,18 +99,21 @@ def scrape_list(src, games):
                 if not link or not link.get("href"):
                     continue
                 href = urljoin(url, link["href"])
-                t = it.select_one(sel.get("title", "h3"))
+                t = it.select_one(sel.get("title") or "h3, h2, h4")
                 title = (t.get_text(" ", strip=True) if t else link.get_text(" ", strip=True))[:200]
                 if not title:
                     continue
                 game = match_game(title, games) or match_game(href.replace("-", " "), games)
                 if not game:
                     continue
-                pr = it.select_one(sel.get("price", "strong"))
+                pr = it.select_one(sel["price"]) if sel.get("price") else None
                 price = parse_price(pr.get_text() if pr else "")
+                if price is None:  # yedek: kart metninde "1.234,56 ₺" / "TL" ara
+                    m = re.findall(r"(\d{1,3}(?:[.\s]\d{3})*(?:,\d{1,2})?)\s*(?:₺|TL)", it.get_text(" ", strip=True))
+                    price = parse_price(m[-1]) if m else None
                 if price is None:
                     continue
-                im = it.select_one(sel.get("image", "img"))
+                im = it.select_one(sel.get("image") or "img")
                 found[href] = {
                     "title": title, "price": price, "game_id": game["id"],
                     "images": [x for x in [img_src(im, url) if im else None] if x],
