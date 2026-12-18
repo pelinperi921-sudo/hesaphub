@@ -78,11 +78,12 @@ export default function App() {
         </div></>}
 
       <nav className="bottom-nav">
-        <a href="#/" className={!p0 ? "on" : ""}><Icon n="home" s={24} />Ana Sayfa</a>
-        <a href="#/ilanlar" className={p0 === "ilanlar" ? "on" : ""}><Icon n="grid" s={24} />İlanlar</a>
-        <a href="#/ilan-ekle"><span className="add"><Icon n="plus" s={30} /></span>İlan Ekle</a>
-        <a href="#/destek" className={p0 === "destek" ? "on" : ""}><Icon n="chat" s={24} />Mesajlar{notif.unread > 0 && <span className="dot" style={{ right: "22%" }}>{notif.unread}</span>}</a>
-        <a href={user ? "#" : "#/giris"} onClick={(e) => { if (user) { e.preventDefault(); setMenu(true); } }}><Icon n="user" s={24} />Profil</a>
+        <a href="#/" className={!p0 ? "on" : ""}><span className="nb"><Icon n="home" s={22} /></span>Ana Sayfa</a>
+        <a href="#/ilanlar" className={p0 === "ilanlar" ? "on" : ""}><span className="nb"><Icon n="grid" s={22} /></span>İlanlar</a>
+        <a href="#/ilan-ekle" className="add-wrap" onPointerDown={() => { try { navigator.vibrate?.([18, 30, 18]); } catch { /* */ } }}>
+          <span className="add3d"><span className="ring" /><span className="ball"><Icon n="plus" s={34} /></span></span><span className="lbl">İlan Ekle</span></a>
+        <a href="#/destek" className={p0 === "destek" ? "on" : ""}><span className="nb"><Icon n="chat" s={22} />{notif.unread > 0 && <span className="dot">{notif.unread}</span>}</span>Mesajlar</a>
+        <a href={user ? "#" : "#/giris"} onClick={(e) => { if (user) { e.preventDefault(); setMenu(true); } }}><span className="nb"><Icon n="user" s={22} /></span>Profil</a>
       </nav>
       <Toaster />
     </>

@@ -62,6 +62,13 @@ export function ListingCard({ l, fav }) {
   );
 }
 
+const MI = {
+  game: <svg viewBox="0 0 48 48" width="40" height="40"><defs><linearGradient id="gg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#4fb4ff" /><stop offset="1" stopColor="#1a6ff0" /></linearGradient></defs><path fill="url(#gg)" d="M14 12h20c6 0 9 5 10 12l2 9c1 5-4 8-8 4l-5-5H15l-5 5c-4 4-9 1-8-4l2-9c1-7 4-12 10-12z" /><path fill="#fff" d="M13 19h3v3h3v3h-3v3h-3v-3h-3v-3h3zM33 19a2 2 0 110 4 2 2 0 010-4zm4 4a2 2 0 110 4 2 2 0 010-4z" /></svg>,
+  insta: <svg viewBox="0 0 48 48" width="40" height="40"><defs><linearGradient id="ig" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stopColor="#feda75" /><stop offset=".35" stopColor="#fa7e1e" /><stop offset=".6" stopColor="#d62976" /><stop offset="1" stopColor="#962fbf" /></linearGradient></defs><rect x="5" y="5" width="38" height="38" rx="11" fill="none" stroke="url(#ig)" strokeWidth="4.5" /><circle cx="24" cy="24" r="9" fill="none" stroke="url(#ig)" strokeWidth="4.5" /><circle cx="35" cy="13" r="2.6" fill="#d62976" /></svg>,
+  mail: <svg viewBox="0 0 48 48" width="40" height="40"><rect x="4" y="9" width="40" height="30" rx="5" fill="none" stroke="#2f9bff" strokeWidth="4" /><path d="M6 12l18 14 18-14" fill="none" stroke="#2f9bff" strokeWidth="4" strokeLinejoin="round" /></svg>,
+  grid: <svg viewBox="0 0 48 48" width="40" height="40" fill="none" stroke="#2f9bff" strokeWidth="4"><rect x="6" y="6" width="15" height="15" rx="4" /><rect x="27" y="6" width="15" height="15" rx="4" /><rect x="6" y="27" width="15" height="15" rx="4" /><rect x="27" y="27" width="15" height="15" rx="4" /></svg>,
+};
+
 export function Home() {
   const fav = useFavs();
   const { data: featured } = useQuery(() => sb.from("listings").select(SELECT).eq("status", "active").order("featured", { ascending: false }).order("created_at", { ascending: false }).limit(8));
@@ -78,14 +85,23 @@ export function Home() {
     <div className="layout">
       <Sidebar />
       <main>
-        <MobileSearch />
         <section className="hero card glow">
-          <h1>Güvenli ve Hızlı<br />Hesap <span className="b">Alışverişi</span></h1>
+          <div className="m-hero">
+            <h1>Güvenli<br />Hesap<br />Alışverişi</h1>
+            <p>Oyun, Sosyal Medya ve<br />Daha Fazlası</p>
+            <div className="m-safe"><Icon n="shield" s={34} /><div><b>%100</b><span>Güvenli</span></div></div>
+          </div>
+          <h1 className="d-only">Güvenli ve Hızlı<br />Hesap <span className="b">Alışverişi</span></h1>
           <p>Oyun, sosyal medya ve premium hesaplarda en iyi fiyatlar <b>HESAPHUB</b>'ta!</p>
           <div className="feats"><span><Icon n="shield" />%100 Güvenli</span><span><Icon n="bolt" />Hızlı Teslimat</span><span><Icon n="support" />7/24 Destek</span></div>
           <a className="btn" href="#/ilanlar" style={{ fontSize: 18, padding: "13px 26px" }}>Hemen Keşfet →</a>
           <div className="dots"><i /><i /><i /></div>
         </section>
+        <div className="m-only-block"><MobileSearch /></div>
+        <div className="m-cats">
+          {[["/ilanlar?kategori=oyun", "Oyun", "Hesapları", MI.game], ["/ilanlar?kategori=sosyal", "Sosyal", "Medya", MI.insta], ["/ilanlar?kategori=eposta", "E-posta", "Hesapları", MI.mail], ["/ilanlar?kategori=diger", "Diğer", "Hesaplar", MI.grid]]
+            .map(([h, a, b, ic]) => <a key={h} href={"#" + h} className="m-cat">{ic}<span>{a}<br />{b}</span></a>)}
+        </div>
         <div className="cats">
           {quick.map((c) => <a key={c.t} className="card cat" href={"#" + c.h}><span className="e">{c.e}</span>{c.t}</a>)}
         </div>
@@ -93,7 +109,7 @@ export function Home() {
           {games.map((g) => <a key={g.id} className="badge" style={{ padding: "8px 14px", fontSize: 14 }} href={"#/ilanlar?oyun=" + g.slug}>{g.icon} {g.name}</a>)}
         </div>}
         <section className="card pad">
-          <div className="sec-h"><h2>👑 Öne Çıkan İlanlar</h2><a href="#/ilanlar">Tüm İlanları Gör <Icon n="chev" s={16} /></a></div>
+          <div className="sec-h"><h2><span className="d-only">👑</span><span className="m-only">🔥</span> Öne Çıkan İlanlar</h2><a href="#/ilanlar"><span className="d-only">Tüm İlanları Gör</span><span className="m-only">Tümünü Gör</span> <Icon n="chev" s={16} /></a></div>
           {!featured ? <div className="spinner" /> : featured.length === 0 ? <div className="empty">Henüz ilan yok. Botlar çalışınca burada görünecek.</div> :
             <div className="grid-cards">{featured.map((l) => <ListingCard key={l.id} l={l} fav={fav} />)}</div>}
         </section>
