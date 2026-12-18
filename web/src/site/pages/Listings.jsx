@@ -93,7 +93,7 @@ export function Home() {
         <section className="hero card glow">
           <span className="hero-badge">👑 Türkiye'nin Güvenilir <b>Hesap Platformu</b></span>
           <h1>Güvenli<br className="m-br" /> Hesap <span className="b">Alışverişi</span></h1>
-          <p>Oyun, Sosyal Medya, E-posta ve Daha Fazlası Tek Platformda!</p>
+          <p><span className="d-only">Oyun, Sosyal Medya, E-posta ve Daha Fazlası Tek Platformda!</span><span className="m-only">Oyun, Sosyal Medya ve Daha Fazlası</span></p>
           <div className="feats">
             <span><i><Icon n="shield" s={20} /></i><b>%100</b><small>Güvenli</small></span>
             <span><i><Icon n="bolt" s={20} /></i><b>Hızlı</b><small>Teslimat</small></span>
