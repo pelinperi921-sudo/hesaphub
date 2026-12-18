@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { sb, useRoute, useAuth, useQuery, useNotifications, Toaster, Icon, tl, date, toast, Badge, CATEGORIES, useInstallPrompt, askNotificationPermission } from "../lib.jsx";
 import { Chat } from "../site/pages/Support.jsx";
+import Importer from "./Importer.jsx";
 
 export default function Admin() {
   const { session, user, profile } = useAuth();
@@ -19,11 +20,11 @@ export default function Admin() {
 
   const p0 = route.parts[0] || "ozet";
   const menu = [
-    ["ozet", "home", "Özet"], ["siparisler", "cart", "Siparişler", counts.orders], ["ilanlar", "grid", "İlanlar", counts.pending],
+    ["ozet", "home", "Özet"], ["ice-aktar", "download", "İlan İçe Aktar"], ["siparisler", "cart", "Siparişler", counts.orders], ["ilanlar", "grid", "İlanlar", counts.pending],
     ["destek", "support", "Destek", counts.tickets], ["kullanicilar", "user", "Kullanıcılar"], ["yuklemeler", "wallet", "Bakiye Yüklemeleri"],
     ["oyunlar", "star", "Oyunlar / Kategoriler"], ["botlar", "bot", "Botlar (Siteler)"], ["bildirimler", "bell", "Bildirimler", notif.unread],
   ];
-  const pages = { ozet: <Dashboard />, siparisler: <OrdersA />, ilanlar: <ListingsA />, destek: route.parts[1] ? <TicketA id={route.parts[1]} /> : <TicketsA />,
+  const pages = { ozet: <Dashboard />, "ice-aktar": <Importer query={route.query} />, siparisler: <OrdersA />, ilanlar: <ListingsA />, destek: route.parts[1] ? <TicketA id={route.parts[1]} /> : <TicketsA />,
     kullanicilar: <UsersA />, yuklemeler: <TopupsA />, oyunlar: <GamesA />, botlar: <SourcesA />, bildirimler: <NotifA notif={notif} /> };
   return (
     <div className="adm">
