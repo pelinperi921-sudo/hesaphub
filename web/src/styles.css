@@ -344,3 +344,4 @@ table.t td { padding: 10px; border-bottom: 1px solid #10234a; vertical-align: mi
   .add-wrap .lbl { position: static; transform: none; font-size: 13px; font-weight: 600; color: #e6edff; }
   body { padding-bottom: 100px; }
 }
+.bank-box { border: 1px solid #2f9bff; background: #071533; max-width: 560px; }

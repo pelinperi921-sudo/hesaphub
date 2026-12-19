@@ -19,13 +19,28 @@ export function Wallet({ query }) {
     if (query.odeme && query.odeme !== "basarili") toast("Ödeme tamamlanamadı", "err");
     // eslint-disable-next-line
   }, [query.odeme]);
+  const [tab, setTab] = useState("havale");
+  const [sender, setSender] = useState("");
+  const { data: bank } = useQuery(() => sb.from("app_settings").select("key,value").in("key", ["bank_name", "bank_holder", "bank_iban"]));
+  const B = Object.fromEntries((bank || []).map((x) => [x.key, x.value]));
+  const { data: myTopups, reload: reloadT } = useQuery(() => sb.from("topups").select("*").eq("user_id", user.id).order("id", { ascending: false }).limit(10), [user.id]);
   const pay = async () => {
     setBusy(true);
     const { data, error } = await sb.functions.invoke("shopier-pay", { body: { amount: Number(amt) } });
     setBusy(false);
-    if (error || data?.error) return toast(data?.error || "Ödeme başlatılamadı", "err");
+    if (error || data?.error) { setTab("havale"); return toast("Kartla ödeme şu an kullanılamıyor. Havale/EFT ile yükleyebilirsiniz.", "err"); }
     document.open(); document.write(data.html); document.close();
   };
+  const havale = async () => {
+    if (!(Number(amt) >= 10)) return toast("En az 10 ₺", "err");
+    if (sender.trim().length < 3) return toast("Gönderen ad soyadını yazın", "err");
+    setBusy(true);
+    const { error } = await sb.from("topups").insert({ user_id: user.id, amount: Number(amt), method: "havale", sender_name: sender.trim(), status: "pending" });
+    setBusy(false);
+    if (error) return toast(error.message, "err");
+    toast("Bildiriminiz alındı. Ödeme kontrol edilince bakiyeniz yüklenecek."); setSender(""); reloadT();
+  };
+  const copy = (t) => { navigator.clipboard?.writeText(t); toast("Kopyalandı"); };
   const TYPES = { topup: "Bakiye yükleme", purchase: "Satın alma", refund: "İade", sale: "Satış geliri", adjust: "Düzenleme", withdraw: "Çekim" };
   return (
     <Page title="Cüzdanım">
@@ -37,11 +52,24 @@ export function Wallet({ query }) {
         <div className="divider" />
         <h3>Bakiye Yükle</h3>
         <div className="row wrap mb">{[100, 250, 500, 1000, 2500].map((v) => <button key={v} className={"btn sm " + (Number(amt) === v ? "" : "ghost")} onClick={() => setAmt(String(v))}>{tl(v)}</button>)}</div>
-        <div className="row wrap">
-          <input className="input" style={{ maxWidth: 200 }} type="number" min="10" value={amt} onChange={(e) => setAmt(e.target.value)} />
+        <div className="tabs">{[["havale", "🏦 Havale / EFT"], ["kart", "💳 Kart ile"]].map(([k, t]) => <button key={k} className={tab === k ? "on" : ""} onClick={() => setTab(k)}>{t}</button>)}</div>
+        <label className="f"><span>Tutar (₺)</span><input className="input" style={{ maxWidth: 220 }} type="number" min="10" value={amt} onChange={(e) => setAmt(e.target.value)} /></label>
+        {tab === "kart" ? <>
           <button className="btn" disabled={busy || !(Number(amt) >= 10)} onClick={pay}><Icon n="plus" />{busy ? "Yönlendiriliyor..." : "Kartla Öde"}</button>
-        </div>
-        <p className="muted" style={{ fontSize: 13 }}>🔒 Ödeme, kart bilgileriniz sitemizde saklanmadan güvenli ödeme sayfasında alınır. Ödeme sonrası bakiyeniz otomatik yüklenir.</p>
+          <p className="muted" style={{ fontSize: 13 }}>🔒 Kart bilgileriniz sitemizde saklanmaz; ödeme güvenli ödeme sayfasında alınır.</p>
+        </> : <>
+          {B.bank_iban ? <div className="card pad bank-box">
+            <div className="row between"><div><div className="muted" style={{ fontSize: 13 }}>Banka</div><b>{B.bank_name || "—"}</b></div></div>
+            <div className="row between mt"><div><div className="muted" style={{ fontSize: 13 }}>Alıcı</div><b>{B.bank_holder}</b></div><button className="btn sm ghost" onClick={() => copy(B.bank_holder)}>Kopyala</button></div>
+            <div className="row between mt"><div><div className="muted" style={{ fontSize: 13 }}>IBAN</div><b style={{ fontFamily: "monospace" }}>{B.bank_iban}</b></div><button className="btn sm ghost" onClick={() => copy(B.bank_iban.replace(/\s/g, ""))}>Kopyala</button></div>
+            <div className="muted mt" style={{ fontSize: 13 }}>Açıklamaya kullanıcı adınızı yazın: <b style={{ color: "var(--cyan)" }}>{profile?.username}</b></div>
+          </div> : <div className="card pad muted">Havale bilgileri henüz eklenmedi. Lütfen destek ekibine yazın.</div>}
+          <label className="f mt"><span>Gönderen ad soyad</span><input className="input" style={{ maxWidth: 320 }} value={sender} onChange={(e) => setSender(e.target.value)} placeholder="Ödemeyi yapan kişinin adı" /></label>
+          <button className="btn" disabled={busy || !B.bank_iban} onClick={havale}><Icon n="check" />Ödemeyi Yaptım, Bildir</button>
+          {myTopups?.length > 0 && <div className="mt">{myTopups.map((t) => <div key={t.id} className="row" style={{ padding: "6px 0", borderBottom: "1px solid #10234a", fontSize: 14 }}>
+            <span className="grow">{t.method === "havale" ? "Havale" : "Kart"} · {tl(t.amount)} · {date(t.created_at)}</span>
+            <span className={"badge " + (t.status === "paid" ? "ok" : t.status === "failed" ? "bad" : "warn")}>{{ paid: "Yüklendi", failed: "Reddedildi", pending: "Kontrol ediliyor" }[t.status]}</span></div>)}</div>}
+        </>}
       </div>
       <div className="card pad">
         <h3>Cüzdan Hareketleri</h3>

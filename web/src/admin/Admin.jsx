@@ -346,14 +346,36 @@ function UsersA() {
 }
 
 function TopupsA() {
-  const { data } = useQuery(() => sb.from("topups").select("*, profiles(username)").order("created_at", { ascending: false }).limit(200));
+  const { data, reload } = useQuery(() => sb.from("topups").select("*, profiles(username)").order("created_at", { ascending: false }).limit(200));
+  const { data: st, reload: rs } = useQuery(() => sb.from("app_settings").select("key,value").in("key", ["bank_name", "bank_holder", "bank_iban", "commission_percent"]));
+  const [f, setF] = useState(null);
+  useEffect(() => { if (st) setF(Object.fromEntries(st.map((x) => [x.key, x.value]))); }, [st]);
+  const save = async () => {
+    const rows = Object.entries(f).map(([key, value]) => ({ key, value: String(value ?? "") }));
+    const { error } = await sb.from("app_settings").upsert(rows);
+    if (error) return toast(error.message, "err");
+    toast("Kaydedildi"); rs();
+  };
+  const approve = async (t) => { if (!confirm(`@${t.profiles?.username} hesabına ${tl(t.amount)} yüklensin mi? Önce bankada ödemeyi kontrol edin.`)) return;
+    const { error } = await sb.rpc("admin_approve_topup", { p_id: t.id }); if (error) return toast(error.message, "err"); toast("Bakiye yüklendi"); reload(); };
+  const reject = async (t) => { const n = prompt("Red sebebi:", "Ödeme bulunamadı"); if (n === null) return;
+    const { error } = await sb.rpc("admin_reject_topup", { p_id: t.id, p_note: n }); if (error) return toast(error.message, "err"); reload(); };
   return (
     <>
       <H t="Bakiye Yüklemeleri" />
-      <div className="card scroll-x"><table className="t"><thead><tr><th>#</th><th>Kullanıcı</th><th>Tutar</th><th>Durum</th><th>Ödeme no</th><th>Tarih</th></tr></thead>
-        <tbody>{(data || []).map((t) => <tr key={t.id}><td>{t.id}</td><td>@{t.profiles?.username}</td><td><b>{tl(t.amount)}</b></td>
-          <td><span className={"badge " + (t.status === "paid" ? "ok" : t.status === "failed" ? "bad" : "warn")}>{{ paid: "Ödendi", failed: "Başarısız", pending: "Bekliyor" }[t.status]}</span></td>
-          <td className="muted">{t.provider_ref}</td><td>{date(t.created_at)}</td></tr>)}</tbody></table>
+      {f && <div className="card pad mb"><h3 style={{ marginTop: 0 }}>Havale / EFT bilgileri ve komisyon</h3>
+        <div className="row wrap">
+          <label className="f grow"><span>Banka adı</span><input className="input" value={f.bank_name || ""} onChange={(e) => setF({ ...f, bank_name: e.target.value })} /></label>
+          <label className="f grow"><span>Alıcı ad soyad</span><input className="input" value={f.bank_holder || ""} onChange={(e) => setF({ ...f, bank_holder: e.target.value })} /></label>
+          <label className="f grow"><span>IBAN</span><input className="input" value={f.bank_iban || ""} onChange={(e) => setF({ ...f, bank_iban: e.target.value.toUpperCase() })} placeholder="TR.." /></label>
+          <label className="f"><span>Komisyon %</span><input className="input" type="number" min="0" max="50" style={{ width: 110 }} value={f.commission_percent || ""} onChange={(e) => setF({ ...f, commission_percent: e.target.value })} /></label>
+        </div><button className="btn sm" onClick={save}>Kaydet</button></div>}
+      <div className="card scroll-x"><table className="t"><thead><tr><th>#</th><th>Kullanıcı</th><th>Yöntem</th><th>Tutar</th><th>Gönderen</th><th>Durum</th><th>Tarih</th><th></th></tr></thead>
+        <tbody>{(data || []).map((t) => <tr key={t.id}><td>{t.id}</td><td>@{t.profiles?.username}</td><td>{t.method === "havale" ? "Havale/EFT" : "Kart"}</td><td><b>{tl(t.amount)}</b></td>
+          <td>{t.sender_name || t.provider_ref || "—"}</td>
+          <td><span className={"badge " + (t.status === "paid" ? "ok" : t.status === "failed" ? "bad" : "warn")}>{{ paid: "Ödendi", failed: "Reddedildi", pending: "Bekliyor" }[t.status]}</span>{t.note && <div className="muted" style={{ fontSize: 12 }}>{t.note}</div>}</td>
+          <td>{date(t.created_at)}</td>
+          <td>{t.status === "pending" && t.method === "havale" && <div className="row" style={{ gap: 4 }}><button className="btn sm green" onClick={() => approve(t)}>Onayla</button><button className="btn sm red" onClick={() => reject(t)}>Reddet</button></div>}</td></tr>)}</tbody></table>
         {data && !data.length && <div className="empty">Henüz yükleme yok</div>}</div>
     </>
   );
