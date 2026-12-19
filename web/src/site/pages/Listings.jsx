@@ -46,8 +46,7 @@ export function ListingCard({ l, fav }) {
   return (
     <a className="card lcard" href={"#/ilan/" + l.id}>
       <div className="img" style={{ backgroundImage: img ? `url("${img}")` : "none" }}>
-        {l.featured && <span className="vitrin">👑 Vitrin</span>}
-        {l.delivery_type === "auto" && <span className="auto-badge">⚡ AUTO DELIVERY</span>}
+        {l.delivery_type === "auto" ? <span className="dl-badge">⚡ AUTO TESLİMAT</span> : <span className="dl-badge">👤 MANUEL TESLİMAT</span>}
         {!img && <span style={{ fontSize: 44, display: "grid", placeItems: "center", height: "100%" }}>{l.games?.icon || "🎮"}</span>}
         {fav && <button className={"icon-btn fav" + (fav.favs.has(l.id) ? " on" : "")} onClick={(e) => { e.preventDefault(); fav.toggle(l.id); }}><Icon n="heart" /></button>}
       </div>

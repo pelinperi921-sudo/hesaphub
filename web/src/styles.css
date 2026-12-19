@@ -325,3 +325,22 @@ table.t td { padding: 10px; border-bottom: 1px solid #10234a; vertical-align: mi
   .add-wrap .lbl { position: static; transform: none; font-size: 12px; }
   body { padding-bottom: 96px; }
 }
+/* alt menü: referans görsel (v3) */
+.dl-badge { position: absolute; top: 8px; left: 8px; z-index: 2; background: rgba(0,0,0,.7); color: #ffd23f; border: 1.5px solid #ffc21a;
+  font-size: 11px; font-weight: 800; padding: 3px 9px; border-radius: 12px; letter-spacing: .2px; }
+@media (max-width: 980px) {
+  .bottom-nav { left: 8px; right: 8px; bottom: calc(6px + env(safe-area-inset-bottom)); border-radius: 28px; border: 1.5px solid rgba(58,160,255,.75);
+    background: linear-gradient(180deg, #0b1a3a, #060e22); box-shadow: 0 0 18px rgba(30,139,255,.35); padding: 10px 4px 8px; align-items: end; }
+  .bottom-nav a { font-size: 13px; font-weight: 600; color: #e6edff; gap: 4px; position: relative; }
+  .bottom-nav .nb { width: auto; height: 30px; background: none; border: 0; box-shadow: none; color: #e6edff; }
+  .bottom-nav .nb svg { width: 28px; height: 28px; }
+  .bottom-nav a.on, .bottom-nav a.on .nb { color: #2aa4ff; border: 0; box-shadow: none; }
+  .bottom-nav a.on::after { content: ""; position: absolute; bottom: -9px; left: 50%; transform: translateX(-50%); width: 34px; height: 3px; border-radius: 3px; background: #2aa4ff; box-shadow: 0 0 8px #2aa4ff; }
+  .add-wrap { display: grid; justify-items: center; gap: 2px; }
+  .add3d { width: 64px; height: 64px; margin-top: -40px; background: none; border: 0; box-shadow: none; }
+  .add3d .ball { width: 62px; height: 62px; background: radial-gradient(circle at 50% 30%, #4fb6ff, #1677ff 60%, #0d55d6);
+    box-shadow: 0 0 0 3px rgba(20,40,90,.9), 0 0 22px rgba(42,164,255,.85); }
+  .add3d .ball svg { width: 34px; height: 34px; }
+  .add-wrap .lbl { position: static; transform: none; font-size: 13px; font-weight: 600; color: #e6edff; }
+  body { padding-bottom: 100px; }
+}
