@@ -1,5 +1,5 @@
 // HesapHub service worker: sayfalar ağdan, yoksa önbellekten; resim/dosyalar önbellekten.
-const CACHE = "hesaphub-v1";
+const CACHE = "hesaphub-v2";
 self.addEventListener("install", (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(["./"]))); });
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {
