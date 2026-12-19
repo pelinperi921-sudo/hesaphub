@@ -32,14 +32,8 @@ Deno.serve(async (req) => {
     await sb.from("topups").update({ status: "failed", provider_ref: paymentId }).eq("id", top.id);
     return back("basarisiz");
   }
-  // Çift yüklemeyi önlemek için önce durumu değiştir
-  const { data: upd } = await sb.from("topups").update({ status: "paid", provider_ref: paymentId })
-    .eq("id", top.id).eq("status", "pending").select();
-  if (upd && upd.length) {
-    const { data: p } = await sb.from("profiles").select("balance").eq("id", top.user_id).single();
-    await sb.from("profiles").update({ balance: Number(p!.balance) + Number(top.amount) }).eq("id", top.user_id);
-    await sb.from("wallet_tx").insert({ user_id: top.user_id, amount: top.amount, type: "topup", note: `Shopier ${paymentId}` });
-    await sb.from("notifications").insert({ user_id: top.user_id, title: "Bakiye yüklendi", body: `${top.amount} ₺ hesabınıza eklendi`, link: "#/cuzdan" });
-  }
+  // Tek seferlik, atomik bakiye yükleme (aynı ödeme iki kez gelirse ikinci sefer hiçbir şey yapmaz)
+  const { error } = await sb.rpc("credit_topup", { p_id: top.id, p_ref: paymentId });
+  if (error) return back("hata");
   return back("basarili");
 });

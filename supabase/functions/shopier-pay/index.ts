@@ -22,7 +22,8 @@ Deno.serve(async (req) => {
   if (!(amt >= 10 && amt <= 50000)) return new Response(JSON.stringify({ error: "Tutar 10 - 50.000 ₺ olmalı" }), { status: 400, headers: cors });
 
   const { data: prof } = await sb.from("profiles").select("full_name, username").eq("id", user.id).single();
-  const { data: top } = await sb.from("topups").insert({ user_id: user.id, amount: amt }).select().single();
+  const { data: top } = await sb.from("topups").insert({ user_id: user.id, amount: amt, method: "card" }).select().single();
+  if (!Deno.env.get("SHOPIER_API_KEY") || !Deno.env.get("SHOPIER_API_SECRET")) return new Response(JSON.stringify({ error: "Kartla ödeme henüz aktif değil" }), { status: 503, headers: cors });
 
   const apiKey = Deno.env.get("SHOPIER_API_KEY")!, secret = Deno.env.get("SHOPIER_API_SECRET")!;
   const random_nr = String(Math.floor(100000 + Math.random() * 900000));
